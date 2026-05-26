@@ -564,7 +564,7 @@ pub struct SpawnProveOutput {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) async fn create_core_proving_task<A: ArtifactClient, W: WorkerClient>(
+pub async fn create_core_proving_task<A: ArtifactClient, W: WorkerClient>(
     elf_artifact: Artifact,
     common_input_artifact: Artifact,
     context: TaskContext,

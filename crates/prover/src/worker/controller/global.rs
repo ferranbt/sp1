@@ -85,7 +85,7 @@ pub fn global_memory(capacity: usize) -> (TouchedAddresses, TouchedPages, Global
 
 impl GlobalMemoryHandler {
     #[allow(clippy::too_many_arguments)]
-    pub(super) async fn emit_global_memory_shards<A: ArtifactClient, W: WorkerClient>(
+    pub async fn emit_global_memory_shards<A: ArtifactClient, W: WorkerClient>(
         mut self,
         program: Arc<Program>,
         final_state_rx: oneshot::Receiver<FinalVmState>,
