@@ -87,6 +87,14 @@ pub trait WorkerClient: Send + Sync + Clone + 'static {
     ) -> impl Future<Output = anyhow::Result<Vec<TaskId>>> + Send {
         tasks.then(move |task| self.submit_task(kind, task)).try_collect()
     }
+
+    fn update_task_status(
+        &self,
+        _task_id: TaskId,
+        _status: TaskStatus,
+    ) -> impl Future<Output = anyhow::Result<()>> + Send {
+        async move { Ok(()) }
+    }
 }
 
 /// Wrapper around an mpsc::UnboundedReceiver<Vec<u8>> that deserializes the payload as `T`.

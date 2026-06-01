@@ -136,6 +136,10 @@ impl WorkerClient for LocalWorkerClient {
         Ok(task_id)
     }
 
+    async fn update_task_status(&self, task_id: TaskId, status: TaskStatus) -> anyhow::Result<()> {
+        self.update_task_status(task_id, status).await
+    }
+
     async fn complete_task(
         &self,
         _proof_id: ProofId,
