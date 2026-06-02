@@ -9,6 +9,43 @@ use crate::worker::{
     ProofId, RawTaskRequest, SubscriberBuilder, TaskId, TaskMetadata, WorkerClient,
 };
 
+// FORK
+use opentelemetry::Context;
+use tracing_subscriber::registry::LookupSpan;
+
+/// Marker stamped onto a host `dispatch` span carrying that span's OTel
+/// context. The host inserts it into the span's tracing extensions; this module
+/// reads it back via [`nearest_dispatch_cx`] so a submitted sub-task parents to
+/// that dispatch span instead of to whatever deep prover span happens to be
+/// current at submit time.
+#[derive(Clone)]
+pub struct DispatchCx(pub Context);
+
+/// OTel context of the nearest ancestor `dispatch` span — the closest
+/// [`DispatchCx`] in the current span's scope — or `None` if there isn't one.
+///
+/// This reaches across `tokio::spawn(fut.instrument(span))` boundaries: tokio
+/// task-locals don't survive a spawn, but the span *tree* does, so an
+/// ancestor's extensions stay reachable from inside the prover's spawned
+/// pipeline tasks.
+pub fn nearest_dispatch_cx() -> Option<Context> {
+    let mut found = None;
+    tracing::Span::current().with_subscriber(|(id, dispatch)| {
+        let Some(reg) = dispatch.downcast_ref::<tracing_subscriber::Registry>() else {
+            return;
+        };
+        let Some(span) = reg.span(id) else { return };
+        for ancestor in span.scope() {
+            if let Some(dc) = ancestor.extensions().get::<DispatchCx>() {
+                found = Some(dc.0.clone());
+                break;
+            }
+        }
+    });
+    found
+}
+// END FORK
+
 struct MessageChannelState {
     tx: mpsc::UnboundedSender<Vec<u8>>,
     rx: Option<mpsc::UnboundedReceiver<Vec<u8>>>,
@@ -114,8 +151,13 @@ impl Clone for LocalWorkerClient {
 }
 
 impl WorkerClient for LocalWorkerClient {
-    async fn submit_task(&self, kind: TaskType, task: RawTaskRequest) -> anyhow::Result<TaskId> {
+    async fn submit_task(
+        &self,
+        kind: TaskType,
+        mut task: RawTaskRequest,
+    ) -> anyhow::Result<TaskId> {
         tracing::debug!("submitting task of kind {kind:?}");
+        task.context.parent_context = nearest_dispatch_cx(); // FORK
         let task_id = LocalWorkerClientInner::create_id();
         // Add the task to the proof index.
         self.inner
